@@ -1,0 +1,22 @@
+{
+  "serverBaseUrl": "http://localhost:5000",
+  "manifestUrl": "/api/manifest.json",
+  "downloadUrl": "/api/files/",
+  "localManifestFile": "文件清单.json",
+  "targetProgram": "YourApp.exe",
+  "launchAfterUpdate": true,
+  "checkInterval": 3600,
+  "maxRetryCount": 3,
+  "timeoutSeconds": 30,
+  "commandLine": {
+    "defaultOutputFile": "文件清单.json",
+    "excludePatterns": ["*.log", "*.tmp", "*.json"],
+    "includeHiddenFiles": false
+  },
+  "AutoUpdate": false,
+  "CheckOnly": false,
+  "ForceGui": false,
+  "Generate": false,
+  "OutputFile": "文件清单.json",
+  "Recursive": false
+}

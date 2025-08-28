@@ -1,0 +1,8 @@
+{
+  "FilesDirectory": "files",
+  "IncludeSubDirectories": false,
+  "ManifestFileName": "manifest.json",
+  "ApiPort": 5000,
+  "AdminPort": 5001,
+  "AdminPassword": ""
+}
