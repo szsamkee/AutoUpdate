@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace FileUpdater
 {
@@ -28,12 +28,7 @@ namespace FileUpdater
                 if (File.Exists(configPath))
                 {
                     var json = File.ReadAllText(configPath, System.Text.Encoding.UTF8);
-                    return JsonSerializer.Deserialize<AppConfig>(json, new JsonSerializerOptions
-                    {
-                        PropertyNameCaseInsensitive = true,
-                        ReadCommentHandling = JsonCommentHandling.Skip,
-                        AllowTrailingCommas = true
-                    }) ?? new AppConfig();
+                    return JsonConvert.DeserializeObject<AppConfig>(json) ?? new AppConfig();
                 }
                 
                 // 如果配置文件不存在，创建默认配置
@@ -55,12 +50,7 @@ namespace FileUpdater
         {
             try
             {
-                var options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                };
-                var json = JsonSerializer.Serialize(this, options);
+                var json = JsonConvert.SerializeObject(this, Formatting.Indented);
                 File.WriteAllText(configPath, json, System.Text.Encoding.UTF8);
             }
             catch (Exception ex)

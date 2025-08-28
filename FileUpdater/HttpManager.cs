@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace FileUpdater
 {
@@ -28,12 +28,7 @@ namespace FileUpdater
                 LogInfo($"正在获取服务器文件清单: {manifestUrl}");
 
                 var response = await _httpClient.GetStringAsync(manifestUrl);
-                var options = new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true,
-                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-                };
-                var manifest = JsonSerializer.Deserialize<FileManifest>(response, options);
+                var manifest = JsonConvert.DeserializeObject<FileManifest>(response);
                 
                 if (manifest != null)
                 {

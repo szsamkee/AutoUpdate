@@ -1,7 +1,8 @@
-using System.Text.Json;
+using Newtonsoft.Json;
 using Microsoft.AspNetCore.StaticFiles;
 using System.Security.Cryptography;
 using System.Text;
+using System.Net;
 using UpdateServer;
 
 // 设置控制台编码为UTF-8
@@ -36,10 +37,26 @@ builder.Services.AddSingleton(config);
 // 配置Kestrel监听多个端口
 builder.WebHost.ConfigureKestrel(options =>
 {
-    // API端口 - 用于客户端访问
-    options.ListenLocalhost(config.ApiPort);
-    // 管理端口 - 用于Web管理界面
-    options.ListenLocalhost(config.AdminPort);
+    // 根据BindAddress配置决定监听方式
+    if (config.BindAddress == "0.0.0.0")
+    {
+        // 监听所有网络接口
+        options.ListenAnyIP(config.ApiPort);
+        options.ListenAnyIP(config.AdminPort);
+    }
+    else if (config.BindAddress == "localhost" || config.BindAddress == "127.0.0.1")
+    {
+        // 只监听本地
+        options.ListenLocalhost(config.ApiPort);
+        options.ListenLocalhost(config.AdminPort);
+    }
+    else
+    {
+        // 监听指定IP地址
+        var ipAddress = System.Net.IPAddress.Parse(config.BindAddress);
+        options.Listen(ipAddress, config.ApiPort);
+        options.Listen(ipAddress, config.AdminPort);
+    }
 });
 
 var app = builder.Build();
@@ -119,12 +136,22 @@ Console.WriteLine("=".PadRight(60, '='));
 Console.WriteLine($"文件目录: {filesDirectory}");
 Console.WriteLine($"包含子目录: {(config.IncludeSubDirectories ? "是" : "否")}");
 Console.WriteLine($"文件清单: {manifestPath}");
+Console.WriteLine($"绑定地址: {config.BindAddress}");
 Console.WriteLine($"API端口: {config.ApiPort}");
 Console.WriteLine($"管理端口: {config.AdminPort}");
 Console.WriteLine($"管理密码: {config.AdminPassword}");
 Console.WriteLine();
-Console.WriteLine($"API访问地址: http://localhost:{config.ApiPort}");
-Console.WriteLine($"管理界面: http://localhost:{config.AdminPort}");
+
+// 根据绑定地址显示访问URL
+var displayAddress = config.BindAddress == "0.0.0.0" ? "localhost" : config.BindAddress;
+Console.WriteLine($"API访问地址: http://{displayAddress}:{config.ApiPort}");
+Console.WriteLine($"管理界面: http://{displayAddress}:{config.AdminPort}");
+
+if (config.BindAddress == "0.0.0.0")
+{
+    Console.WriteLine($"注意: 服务器绑定到所有网络接口 (0.0.0.0)");
+    Console.WriteLine($"      也可通过局域网IP访问，例如: http://[您的IP]:{config.ApiPort}");
+}
 Console.WriteLine();
 Console.WriteLine("提示: 请记录管理密码，用于访问Web管理界面");
 Console.WriteLine("按 Ctrl+C 停止服务器");
@@ -145,11 +172,11 @@ app.MapPost("/api/auth/verify", (HttpContext context) =>
     {
         using var reader = new StreamReader(context.Request.Body);
         var body = reader.ReadToEndAsync().Result;
-        var authRequest = JsonSerializer.Deserialize<JsonElement>(body);
+        var authRequest = JsonConvert.DeserializeObject<dynamic>(body);
         
-        if (authRequest.TryGetProperty("password", out var passwordElement))
+        if (authRequest?.password != null)
         {
-            var password = passwordElement.GetString();
+            var password = authRequest.password.ToString();
             if (password == config.AdminPassword)
             {
                 Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 管理员登录成功");
@@ -369,13 +396,7 @@ async Task GenerateManifest(string directory, string manifestPath)
         manifest.files[relativePath] = md5;
     }
 
-    var jsonOptions = new JsonSerializerOptions
-    {
-        WriteIndented = true,
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-    };
-
-    var json = JsonSerializer.Serialize(manifest, jsonOptions);
+    var json = JsonConvert.SerializeObject(manifest, Formatting.Indented);
     await File.WriteAllTextAsync(manifestPath, json, System.Text.Encoding.UTF8);
     
     Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 文件清单已生成，包含 {manifest.files.Count} 个文件 (子目录: {(config.IncludeSubDirectories ? "包含" : "不包含")})");

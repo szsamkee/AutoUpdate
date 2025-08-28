@@ -1,4 +1,4 @@
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace FileUpdater
 {
@@ -46,13 +46,7 @@ namespace FileUpdater
         {
             try
             {
-                var options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                };
-
-                var json = JsonSerializer.Serialize(manifest, options);
+                var json = JsonConvert.SerializeObject(manifest, Formatting.Indented);
                 File.WriteAllText(filePath, json, System.Text.Encoding.UTF8);
             }
             catch (Exception ex)
@@ -73,7 +67,7 @@ namespace FileUpdater
                     return new FileManifest { Files = new Dictionary<string, string>() };
 
                 var json = File.ReadAllText(filePath, System.Text.Encoding.UTF8);
-                return JsonSerializer.Deserialize<FileManifest>(json) ?? new FileManifest();
+                return JsonConvert.DeserializeObject<FileManifest>(json) ?? new FileManifest();
             }
             catch (Exception ex)
             {

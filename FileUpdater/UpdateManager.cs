@@ -76,10 +76,7 @@ namespace FileUpdater
                     progressCallback?.Report("所有文件都是最新版本，无需更新");
                 }
 
-                // 无论是否有更新，都启动目标程序
-                progressCallback?.Report("正在启动目标程序...");
-                await _programLauncher.LaunchTargetProgramAsync();
-
+                progressCallback?.Report("更新完成");
                 return true;
             }
             catch (Exception ex)

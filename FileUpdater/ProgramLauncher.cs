@@ -27,7 +27,10 @@ namespace FileUpdater
                     return true;
                 }
 
-                var targetPath = Path.Combine(Directory.GetCurrentDirectory(), _config.TargetProgram);
+                // 支持绝对路径和相对路径
+                var targetPath = Path.IsPathRooted(_config.TargetProgram) 
+                    ? _config.TargetProgram 
+                    : Path.Combine(Directory.GetCurrentDirectory(), _config.TargetProgram);
 
                 if (!File.Exists(targetPath))
                 {
@@ -35,14 +38,20 @@ namespace FileUpdater
                     return false;
                 }
 
+                // 获取目标程序所在的目录作为工作目录
+                var targetDirectory = Path.GetDirectoryName(targetPath) ?? Directory.GetCurrentDirectory();
+
                 var startInfo = new ProcessStartInfo
                 {
                     FileName = targetPath,
                     UseShellExecute = true,
-                    WorkingDirectory = Directory.GetCurrentDirectory()
+                    WorkingDirectory = targetDirectory  // 设置为目标程序所在的目录
                 };
 
                 LogInfo($"正在启动目标程序: {_config.TargetProgram}");
+                LogInfo($"目标程序路径: {targetPath}");
+                LogInfo($"工作目录: {targetDirectory}");
+                
                 var process = Process.Start(startInfo);
 
                 if (process != null)
@@ -65,8 +74,11 @@ namespace FileUpdater
 
         private void LogInfo(string message)
         {
-            var logMessage = $"[INFO] {DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}";
-            Console.WriteLine(logMessage);
+            if (_config.Debug)
+            {
+                var logMessage = $"[INFO] {DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}";
+                Console.WriteLine(logMessage);
+            }
         }
 
         private void LogError(string message)

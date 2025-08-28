@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace FileUpdater
 {
@@ -34,57 +34,41 @@ namespace FileUpdater
 
                 var json = File.ReadAllText(configPath, Encoding.UTF8);
                 
-                // 先尝试解析为通用的JsonElement，然后手动映射
-                using var doc = JsonDocument.Parse(json);
-                var root = doc.RootElement;
-                
+                // 使用Newtonsoft.Json反序列化，支持大小写不敏感
+                var tempConfig = JsonConvert.DeserializeObject<dynamic>(json);
                 var options = new CommandLineOptions();
 
-                // 映射服务器地址 - 优先使用ServerUrl，如果没有则使用serverBaseUrl或ServerBaseUrl
-                if (root.TryGetProperty("ServerUrl", out var serverUrlProp))
-                {
-                    options.ServerUrl = serverUrlProp.GetString();
-                }
-                else if (root.TryGetProperty("ServerBaseUrl", out var serverBaseUrlProp))
-                {
-                    options.ServerUrl = serverBaseUrlProp.GetString();
-                }
-                else if (root.TryGetProperty("serverBaseUrl", out var serverBaseUrlLowerProp))
-                {
-                    options.ServerUrl = serverBaseUrlLowerProp.GetString();
-                }
+                // 映射服务器地址
+                if (tempConfig?.ServerUrl != null)
+                    options.ServerUrl = tempConfig.ServerUrl.ToString();
+                else if (tempConfig?.ServerBaseUrl != null)
+                    options.ServerUrl = tempConfig.ServerBaseUrl.ToString();
+                else if (tempConfig?.serverBaseUrl != null)
+                    options.ServerUrl = tempConfig.serverBaseUrl.ToString();
 
-                // 映射目标程序 - 优先使用TargetProgram，如果没有则使用targetProgram
-                if (root.TryGetProperty("TargetProgram", out var targetProgramProp))
-                {
-                    options.TargetProgram = targetProgramProp.GetString();
-                }
-                else if (root.TryGetProperty("targetProgram", out var targetProgramLowerProp))
-                {
-                    options.TargetProgram = targetProgramLowerProp.GetString();
-                }
+                // 映射目标程序
+                if (tempConfig?.TargetProgram != null)
+                    options.TargetProgram = tempConfig.TargetProgram.ToString();
+                else if (tempConfig?.targetProgram != null)
+                    options.TargetProgram = tempConfig.targetProgram.ToString();
 
-                // 映射下载目录 - 优先使用DownloadDirectory，如果没有则使用downloadDirectory
-                if (root.TryGetProperty("DownloadDirectory", out var downloadDirProp))
-                {
-                    options.DownloadDirectory = downloadDirProp.GetString();
-                }
-                else if (root.TryGetProperty("downloadDirectory", out var downloadDirLowerProp))
-                {
-                    options.DownloadDirectory = downloadDirLowerProp.GetString();
-                }
+                // 映射下载目录
+                if (tempConfig?.DownloadDirectory != null)
+                    options.DownloadDirectory = tempConfig.DownloadDirectory.ToString();
+                else if (tempConfig?.downloadDirectory != null)
+                    options.DownloadDirectory = tempConfig.downloadDirectory.ToString();
 
-                // 映射其他配置项
-                if (root.TryGetProperty("autoUpdate", out var autoUpdateProp) && autoUpdateProp.ValueKind == JsonValueKind.True)
+                // 映射布尔配置项
+                if (tempConfig?.autoUpdate == true || tempConfig?.AutoUpdate == true)
                     options.AutoUpdate = true;
 
-                if (root.TryGetProperty("checkOnly", out var checkOnlyProp) && checkOnlyProp.ValueKind == JsonValueKind.True)
+                if (tempConfig?.checkOnly == true || tempConfig?.CheckOnly == true)
                     options.CheckOnly = true;
 
-                if (root.TryGetProperty("forceGui", out var forceGuiProp) && forceGuiProp.ValueKind == JsonValueKind.True)
+                if (tempConfig?.forceGui == true || tempConfig?.ForceGui == true)
                     options.ForceGui = true;
 
-                if (root.TryGetProperty("debug", out var debugProp) && debugProp.ValueKind == JsonValueKind.True)
+                if (tempConfig?.debug == true || tempConfig?.Debug == true)
                     options.Debug = true;
 
                 Console.WriteLine($"✅ 已加载配置文件: {configPath}");
@@ -104,13 +88,7 @@ namespace FileUpdater
         {
             try
             {
-                var options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                };
-
-                var json = JsonSerializer.Serialize(this, options);
+                var json = JsonConvert.SerializeObject(this, Formatting.Indented);
                 File.WriteAllText(configPath, json, Encoding.UTF8);
                 Console.WriteLine($"✅ 配置已保存到: {configPath}");
             }

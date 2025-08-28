@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.Json;
+using Newtonsoft.Json;
 
 namespace UpdateServer
 {
@@ -34,12 +34,7 @@ namespace UpdateServer
                 }
 
                 var json = File.ReadAllText(configPath, Encoding.UTF8);
-                var config = JsonSerializer.Deserialize<ServerConfig>(json, new JsonSerializerOptions
-                {
-                    PropertyNameCaseInsensitive = true,
-                    ReadCommentHandling = JsonCommentHandling.Skip,
-                    AllowTrailingCommas = true
-                }) ?? new ServerConfig();
+                var config = JsonConvert.DeserializeObject<ServerConfig>(json) ?? new ServerConfig();
 
                 Console.WriteLine($"✅ 已加载配置文件: {configPath}");
                 return config;
@@ -58,13 +53,7 @@ namespace UpdateServer
         {
             try
             {
-                var options = new JsonSerializerOptions
-                {
-                    WriteIndented = true,
-                    Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                };
-
-                var json = JsonSerializer.Serialize(this, options);
+                var json = JsonConvert.SerializeObject(this, Formatting.Indented);
                 File.WriteAllText(configPath, json, Encoding.UTF8);
                 Console.WriteLine($"✅ 配置已保存到: {configPath}");
             }
@@ -242,6 +231,7 @@ namespace UpdateServer
             Console.WriteLine("    \"ManifestFileName\": \"manifest.json\",");
             Console.WriteLine("    \"ApiPort\": 5000,");
             Console.WriteLine("    \"AdminPort\": 5001,");
+            Console.WriteLine("    \"BindAddress\": \"localhost\",");
             Console.WriteLine("    \"AdminPassword\": \"your-password\"");
             Console.WriteLine("  }");
         }
