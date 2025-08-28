@@ -20,8 +20,8 @@ namespace FileUpdater
                 // 解析命令行参数
                 var options = CommandLineParser.Parse(args);
 
-                // 只有在需要显示帮助或生成清单时才创建控制台
-                if (options.ShowHelp || options.Generate)
+                // 只有在需要显示帮助时才创建控制台
+                if (options.ShowHelp)
                 {
                     ConsoleHelper.EnsureConsole();
                     hasConsole = true;
@@ -37,32 +37,31 @@ namespace FileUpdater
                     return;
                 }
 
-                if (options.Generate)
+                // 更新模式：执行自动更新检查
+                var config = AppConfig.Load();
+                
+                // 应用命令行参数到配置
+                if (!string.IsNullOrEmpty(options.ServerUrl))
+                    config.ServerBaseUrl = options.ServerUrl;
+                if (!string.IsNullOrEmpty(options.TargetProgram))
+                    config.TargetProgram = options.TargetProgram;
+                if (!string.IsNullOrEmpty(options.DownloadDirectory))
+                    config.DownloadDirectory = options.DownloadDirectory;
+                if (options.Debug)
+                    config.Debug = options.Debug;
+                
+                var checker = new AutoUpdateChecker(config, options);
+                
+                bool shouldShowGui = await checker.ExecuteAsync();
+                
+                if (shouldShowGui || options.ForceGui)
                 {
-                    // 命令行模式：生成文件清单
-                    ManifestGenerator.GenerateManifest(options);
-                    if (hasConsole)
-                    {
-                        ConsoleHelper.WaitForInput();
-                    }
+                    // 显示图形界面
+                    Application.EnableVisualStyles();
+                    Application.SetCompatibleTextRenderingDefault(false);
+                    Application.Run(new MainForm());
                 }
-                else
-                {
-                    // 更新模式：执行自动更新检查
-                    var config = AppConfig.Load();
-                    var checker = new AutoUpdateChecker(config, options);
-                    
-                    bool shouldShowGui = await checker.ExecuteAsync();
-                    
-                    if (shouldShowGui || options.ForceGui)
-                    {
-                        // 显示图形界面
-                        Application.EnableVisualStyles();
-                        Application.SetCompatibleTextRenderingDefault(false);
-                        Application.Run(new MainForm());
-                    }
-                    // 如果不需要显示GUI，程序直接退出
-                }
+                // 如果不需要显示GUI，程序直接退出
             }
             catch (Exception ex)
             {

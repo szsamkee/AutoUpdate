@@ -28,6 +28,12 @@ namespace FileUpdater
         /// </summary>
         public static void EnsureConsole()
         {
+            // 检查是否已经有控制台
+            if (GetConsoleWindow() != IntPtr.Zero)
+            {
+                return; // 已经有控制台了
+            }
+
             // 尝试附加到父进程的控制台
             if (!AttachConsole(ATTACH_PARENT_PROCESS))
             {

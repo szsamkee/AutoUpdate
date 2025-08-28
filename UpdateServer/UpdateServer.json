@@ -4,5 +4,13 @@
   "ManifestFileName": "manifest.json",
   "ApiPort": 5000,
   "AdminPort": 5001,
+  "BindAddress": "localhost",
+  "ExcludePatterns": [
+    "*.log",
+    "*.tmp",
+    "*.bak",
+    "*.backup"
+  ],
+  "Debug": false,
   "AdminPassword": ""
 }

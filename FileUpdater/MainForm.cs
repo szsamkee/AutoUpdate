@@ -52,7 +52,7 @@ namespace FileUpdater
                 {
                     lblLatestVersion.Text = $"最新版本: {serverManifest.Version}";
                     
-                    var localManifest = ManifestManager.LoadManifest(_config.LocalManifestFile);
+                    var localManifest = ManifestManager.LoadManifest(_config.ManifestFile);
                     var updateList = CompareManifestsForCheck(serverManifest, localManifest);
                     
                     if (updateList.Any())

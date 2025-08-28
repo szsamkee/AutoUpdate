@@ -13,7 +13,10 @@ namespace UpdateServer
         public string ManifestFileName { get; set; } = "manifest.json";
         public int ApiPort { get; set; } = 5000;
         public int AdminPort { get; set; } = 5001;
+        public string BindAddress { get; set; } = "localhost";  // 新增：绑定地址
+        public string[] ExcludePatterns { get; set; } = { "*.log", "*.tmp" };  // 新增：排除模式
         public string? AdminPassword { get; set; }
+        public bool Debug { get; set; } = false;  // 新增：调试模式
         public bool ShowHelp { get; set; } = false;
         public string? ConfigFile { get; set; }
 
@@ -121,6 +124,15 @@ namespace UpdateServer
                         if (i + 1 < args.Length)
                             tempConfig.AdminPassword = args[++i];
                         break;
+                    case "--bind":
+                    case "-b":
+                        if (i + 1 < args.Length)
+                            tempConfig.BindAddress = args[++i];
+                        break;
+                    case "--debug":
+                    case "-D":
+                        tempConfig.Debug = true;
+                        break;
                     case "--help":
                     case "-h":
                         tempConfig.ShowHelp = true;
@@ -166,8 +178,14 @@ namespace UpdateServer
             if (tempConfig.AdminPort != 5001)
                 config.AdminPort = tempConfig.AdminPort;
             
+            if (!string.IsNullOrEmpty(tempConfig.BindAddress) && tempConfig.BindAddress != "localhost")
+                config.BindAddress = tempConfig.BindAddress;
+            
             if (!string.IsNullOrEmpty(tempConfig.AdminPassword))
                 config.AdminPassword = tempConfig.AdminPassword;
+            
+            if (tempConfig.Debug)
+                config.Debug = tempConfig.Debug;
             
             if (tempConfig.ShowHelp)
                 config.ShowHelp = tempConfig.ShowHelp;
@@ -200,6 +218,9 @@ namespace UpdateServer
             Console.WriteLine("  -p, --api-port <端口>         指定API端口 (默认: 5000)");
             Console.WriteLine("  -ap, --admin-port <端口>      指定管理端口 (默认: 5001)");
             Console.WriteLine("  -pwd, --admin-password <密码> 指定管理密码 (默认: 随机生成)");
+            Console.WriteLine("  -b, --bind <地址>             指定绑定地址 (默认: localhost)");
+            Console.WriteLine("                                使用 0.0.0.0 监听所有网络接口");
+            Console.WriteLine("  -D, --debug                   启用调试模式 (显示详细日志)");
             Console.WriteLine("  -h, --help                    显示帮助信息");
             Console.WriteLine();
             Console.WriteLine("配置文件优先级:");
@@ -209,9 +230,10 @@ namespace UpdateServer
             Console.WriteLine("  4. 内置默认值 (最低优先级)");
             Console.WriteLine();
             Console.WriteLine("示例:");
-            Console.WriteLine("  UpdateServer.exe -d \"C:\\MyFiles\" -r -p 8080");
+            Console.WriteLine("  UpdateServer.exe -d \"C:\\MyFiles\" -r --api-port 8080");
             Console.WriteLine("  UpdateServer.exe --config \"custom.json\"");
-            Console.WriteLine("  UpdateServer.exe -cfg \"server.json\" -pwd \"override123\"");
+            Console.WriteLine("  UpdateServer.exe -cfg \"server.json\" --admin-password \"override123\"");
+            Console.WriteLine("  UpdateServer.exe --bind 0.0.0.0 --api-port 6000 --admin-port 6001 --debug");
             Console.WriteLine();
             Console.WriteLine("配置文件格式 (JSON):");
             Console.WriteLine("  {");

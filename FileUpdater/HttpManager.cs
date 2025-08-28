@@ -28,7 +28,12 @@ namespace FileUpdater
                 LogInfo($"正在获取服务器文件清单: {manifestUrl}");
 
                 var response = await _httpClient.GetStringAsync(manifestUrl);
-                var manifest = JsonSerializer.Deserialize<FileManifest>(response);
+                var options = new JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true,
+                    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+                };
+                var manifest = JsonSerializer.Deserialize<FileManifest>(response, options);
                 
                 if (manifest != null)
                 {
@@ -61,7 +66,10 @@ namespace FileUpdater
         {
             try
             {
-                var fileUrl = _config.ServerBaseUrl.TrimEnd('/') + _config.DownloadUrl.TrimEnd('/') + "/" + fileName;
+                // 正确处理子目录文件的URL构建
+                // 将Windows路径分隔符转换为URL路径分隔符
+                var urlFileName = fileName.Replace('\\', '/');
+                var fileUrl = _config.ServerBaseUrl.TrimEnd('/') + _config.DownloadUrl.TrimEnd('/') + "/" + urlFileName;
                 LogInfo($"正在下载文件: {fileName} -> {localPath}");
 
                 using var response = await _httpClient.GetAsync(fileUrl, HttpCompletionOption.ResponseHeadersRead);
@@ -123,7 +131,7 @@ namespace FileUpdater
         {
             try
             {
-                var actualMd5 = ManifestGenerator.CalculateMD5(filePath);
+                var actualMd5 = CalculateMD5(filePath);
                 var isValid = actualMd5.Equals(expectedMd5, StringComparison.OrdinalIgnoreCase);
                 
                 if (!isValid)
@@ -147,14 +155,28 @@ namespace FileUpdater
 
         private void LogInfo(string message)
         {
-            var logMessage = $"[INFO] {DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}";
-            Console.WriteLine(logMessage);
+            if (_config.Debug)
+            {
+                var logMessage = $"[INFO] {DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}";
+                Console.WriteLine(logMessage);
+            }
         }
 
         private void LogError(string message)
         {
             var logMessage = $"[ERROR] {DateTime.Now:yyyy-MM-dd HH:mm:ss} {message}";
             Console.WriteLine(logMessage);
+        }
+
+        /// <summary>
+        /// 计算文件MD5值
+        /// </summary>
+        private string CalculateMD5(string filePath)
+        {
+            using var md5 = System.Security.Cryptography.MD5.Create();
+            using var stream = File.OpenRead(filePath);
+            var hash = md5.ComputeHash(stream);
+            return BitConverter.ToString(hash).Replace("-", "").ToLower();
         }
     }
 }

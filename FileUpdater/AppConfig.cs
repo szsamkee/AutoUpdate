@@ -10,13 +10,13 @@ namespace FileUpdater
         public string ServerBaseUrl { get; set; } = "https://update.example.com";
         public string ManifestUrl { get; set; } = "/api/manifest.json";
         public string DownloadUrl { get; set; } = "/api/files/";
-        public string LocalManifestFile { get; set; } = "文件清单.json";
-        public string TargetProgram { get; set; } = "MainApp.exe";
+        public string TargetProgram { get; set; } = "YourApp.exe";
         public bool LaunchAfterUpdate { get; set; } = true;
-        public int CheckInterval { get; set; } = 3600;
         public int MaxRetryCount { get; set; } = 3;
         public int TimeoutSeconds { get; set; } = 30;
-        public CommandLineConfig CommandLine { get; set; } = new CommandLineConfig();
+        public string ManifestFile { get; set; } = "文件清单.json";
+        public string DownloadDirectory { get; set; } = ".";  // 下载目录，默认为当前目录
+        public bool Debug { get; set; } = false;  // 调试模式
 
         /// <summary>
         /// 从配置文件加载配置
@@ -68,15 +68,5 @@ namespace FileUpdater
                 Console.WriteLine($"保存配置文件失败: {ex.Message}");
             }
         }
-    }
-
-    /// <summary>
-    /// 命令行配置
-    /// </summary>
-    public class CommandLineConfig
-    {
-        public string DefaultOutputFile { get; set; } = "文件清单.json";
-        public string[] ExcludePatterns { get; set; } = { "*.log", "*.tmp", "*.json" };
-        public bool IncludeHiddenFiles { get; set; } = false;
     }
 }

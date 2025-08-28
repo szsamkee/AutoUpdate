@@ -4,12 +4,15 @@
 
 ## 功能特性
 
-- 🔄 自动检查文件更新
+- 🔄 自动检查文件更新（基于服务器文件清单）
 - 📥 智能文件下载和替换
+- 🗂️ 支持子目录文件更新
+- 📁 可配置下载目录
 - 🎯 多种运行模式（静默、检查、强制界面）
 - ⚙️ 灵活的配置文件支持
 - 🖥️ 图形界面和命令行双重支持
 - 🚀 更新完成后自动启动目标程序
+- 🔧 Debug调试模式
 
 ## 配置文件
 
@@ -18,70 +21,27 @@
 ```json
 {
   // 服务器配置
-  "serverBaseUrl": "http://localhost:5000",     // 更新服务器地址
-  "manifestUrl": "/api/manifest.json",          // 文件清单API路径
-  "downloadUrl": "/api/files/",                 // 文件下载API路径
+  "ServerBaseUrl": "http://localhost:6000",     // 更新服务器地址
+  "ManifestUrl": "/api/manifest.json",          // 文件清单API路径
+  "DownloadUrl": "/api/files/",                 // 文件下载API路径
   
   // 本地文件配置
-  "localManifestFile": "文件清单.json",         // 本地文件清单存储位置
-  "targetProgram": "YourApp.exe",               // 更新完成后启动的目标程序
+  "TargetProgram": "YourApp.exe",               // 更新完成后启动的目标程序
+  "DownloadDirectory": ".",                     // 下载目录（默认当前目录）
+  "ManifestFile": "文件清单.json",              // 本地文件清单存储位置
   
   // 更新行为配置
-  "launchAfterUpdate": true,                    // 更新完成后是否启动目标程序
-  "checkInterval": 3600,                        // 自动检查间隔（秒）
-  "maxRetryCount": 3,                          // 下载失败最大重试次数
-  "timeoutSeconds": 30,                        // 网络请求超时时间（秒）
+  "LaunchAfterUpdate": true,                    // 更新完成后是否启动目标程序
+  "MaxRetryCount": 3,                          // 下载失败最大重试次数
+  "TimeoutSeconds": 30,                        // 网络请求超时时间（秒）
   
-  // 命令行工具配置
-  "commandLine": {
-    "defaultOutputFile": "文件清单.json",       // 生成清单的默认输出文件名
-    "excludePatterns": [                        // 生成清单时排除的文件模式
-      "*.log", 
-      "*.tmp", 
-      "*.json"
-    ],
-    "includeHiddenFiles": false                 // 是否包含隐藏文件
-  },
-  
-  // 运行模式配置
-  "AutoUpdate": false,                          // 是否启用自动更新模式（静默）
-  "CheckOnly": false,                           // 是否只检查更新（有更新才显示界面）
-  "ForceGui": false,                           // 是否强制显示图形界面
-  "Generate": false,                           // 是否生成文件清单
-  "OutputFile": "文件清单.json",               // 清单输出文件名
-  "Recursive": false                           // 生成清单时是否包含子目录
+  // 调试配置
+  "Debug": false                               // 是否启用调试模式（显示详细日志）
+}
 }
 ```
 
 ### 配置项分类说明
-
-#### 🌐 服务器连接配置
-- `serverBaseUrl`: 更新服务器的基础URL
-- `manifestUrl`: 获取文件清单的API路径
-- `downloadUrl`: 下载文件的API路径
-
-#### 📁 文件处理配置
-- `localManifestFile`: 本地存储的文件清单路径
-- `targetProgram`: 更新完成后要启动的主程序
-- `launchAfterUpdate`: 控制是否在更新后自动启动程序
-
-#### ⏱️ 网络和重试配置
-- `checkInterval`: 自动检查更新的时间间隔
-- `maxRetryCount`: 下载失败时的最大重试次数
-- `timeoutSeconds`: 网络请求的超时时间
-
-#### 🛠️ 命令行工具配置
-- `commandLine.defaultOutputFile`: 生成清单时的默认文件名
-- `commandLine.excludePatterns`: 生成清单时要排除的文件模式
-- `commandLine.includeHiddenFiles`: 是否包含隐藏文件
-
-#### 🎮 运行模式配置
-- `AutoUpdate`: 静默自动更新模式
-- `CheckOnly`: 仅检查模式（有更新才显示界面）
-- `ForceGui`: 强制显示图形界面
-- `Generate`: 文件清单生成模式
-- `OutputFile`: 清单输出文件名
-- `Recursive`: 是否递归包含子目录
 
 ## 命令行参数
 
@@ -90,20 +50,24 @@
 -cfg, --config <路径>         # 指定配置文件路径
 ```
 
-### 文件清单生成
-```bash
--g, --generate                # 生成当前目录文件清单
--o, --output <文件名>         # 指定输出文件名
--r, --recursive               # 包含子目录
-```
-
-### 更新检查
+### 更新检查选项
 ```bash
 -s, --server <URL>            # 指定服务器地址
 -t, --target <程序名>         # 指定目标程序
+-dd, --download-dir <目录>    # 指定下载目录
 -c, --check-only              # 只检查更新，有更新才显示界面
 -fg, --force-gui              # 强制显示图形界面
 -au, --auto-update            # 自动更新模式（静默）
+```
+
+### 调试选项
+```bash
+-D, --debug                   # 启用调试模式（显示详细日志）
+```
+
+### 其他选项
+```bash
+-h, --help                    # 显示帮助信息
 ```
 
 ## 使用示例
@@ -120,16 +84,22 @@ FileUpdater.exe --config "production.json"
 FileUpdater.exe --auto-update
 
 # 指定服务器和目标程序
-FileUpdater.exe -s "http://update.myapp.com" -t "MyApp.exe"
+FileUpdater.exe -s "http://localhost:6000" -t "MyApp.exe"
+
+# 指定下载目录
+FileUpdater.exe -s "http://localhost:6000" -dd "D:\AppFiles" --auto-update
+
+# 启用调试模式
+FileUpdater.exe --debug -s "http://localhost:6000" --check-only
 ```
 
-### 文件清单生成
+### 高级配置
 ```bash
-# 生成当前目录清单
-FileUpdater.exe --generate
+# 配置文件 + 命令行覆盖
+FileUpdater.exe -cfg "base.json" -s "http://prod-server:6000" -dd "./downloads"
 
-# 递归生成包含子目录的清单
-FileUpdater.exe -g -r -o "complete-manifest.json"
+# 生产环境静默更新
+FileUpdater.exe -s "http://update.company.com:6000" -au -t "ProductionApp.exe"
 ```
 
 ### 配置优先级
@@ -151,3 +121,6 @@ FileUpdater.exe -g -r -o "complete-manifest.json"
 
 ### 强制界面 (`-fg`)
 总是显示图形界面，用于手动操作。
+
+### 调试模式 (`-D`)
+显示详细的日志信息，包括网络请求、文件下载和处理过程。

@@ -8,17 +8,15 @@ namespace FileUpdater
     /// </summary>
     public class CommandLineOptions
     {
-        public bool Generate { get; set; }
-        public string OutputFile { get; set; } = "文件清单.json";
-        public bool Recursive { get; set; }
-        public bool ShowHelp { get; set; }
-        
         // 更新相关参数
         public string? ServerUrl { get; set; }
         public string? TargetProgram { get; set; }
+        public string? DownloadDirectory { get; set; }  // 新增：下载目录
+        public bool Debug { get; set; } = false;  // 新增：调试模式
         public bool CheckOnly { get; set; } = false;  // 只检查更新，有更新才显示界面
         public bool ForceGui { get; set; } = false;   // 强制显示界面
         public bool AutoUpdate { get; set; } = false; // 自动更新模式
+        public bool ShowHelp { get; set; }
         public string? ConfigFile { get; set; }
 
         /// <summary>
@@ -42,14 +40,18 @@ namespace FileUpdater
                 
                 var options = new CommandLineOptions();
 
-                // 映射服务器地址 - 优先使用ServerUrl，如果没有则使用serverBaseUrl
+                // 映射服务器地址 - 优先使用ServerUrl，如果没有则使用serverBaseUrl或ServerBaseUrl
                 if (root.TryGetProperty("ServerUrl", out var serverUrlProp))
                 {
                     options.ServerUrl = serverUrlProp.GetString();
                 }
-                else if (root.TryGetProperty("serverBaseUrl", out var serverBaseUrlProp))
+                else if (root.TryGetProperty("ServerBaseUrl", out var serverBaseUrlProp))
                 {
                     options.ServerUrl = serverBaseUrlProp.GetString();
+                }
+                else if (root.TryGetProperty("serverBaseUrl", out var serverBaseUrlLowerProp))
+                {
+                    options.ServerUrl = serverBaseUrlLowerProp.GetString();
                 }
 
                 // 映射目标程序 - 优先使用TargetProgram，如果没有则使用targetProgram
@@ -62,24 +64,28 @@ namespace FileUpdater
                     options.TargetProgram = targetProgramLowerProp.GetString();
                 }
 
+                // 映射下载目录 - 优先使用DownloadDirectory，如果没有则使用downloadDirectory
+                if (root.TryGetProperty("DownloadDirectory", out var downloadDirProp))
+                {
+                    options.DownloadDirectory = downloadDirProp.GetString();
+                }
+                else if (root.TryGetProperty("downloadDirectory", out var downloadDirLowerProp))
+                {
+                    options.DownloadDirectory = downloadDirLowerProp.GetString();
+                }
+
                 // 映射其他配置项
-                if (root.TryGetProperty("AutoUpdate", out var autoUpdateProp) && autoUpdateProp.ValueKind == JsonValueKind.True)
+                if (root.TryGetProperty("autoUpdate", out var autoUpdateProp) && autoUpdateProp.ValueKind == JsonValueKind.True)
                     options.AutoUpdate = true;
 
-                if (root.TryGetProperty("CheckOnly", out var checkOnlyProp) && checkOnlyProp.ValueKind == JsonValueKind.True)
+                if (root.TryGetProperty("checkOnly", out var checkOnlyProp) && checkOnlyProp.ValueKind == JsonValueKind.True)
                     options.CheckOnly = true;
 
-                if (root.TryGetProperty("ForceGui", out var forceGuiProp) && forceGuiProp.ValueKind == JsonValueKind.True)
+                if (root.TryGetProperty("forceGui", out var forceGuiProp) && forceGuiProp.ValueKind == JsonValueKind.True)
                     options.ForceGui = true;
 
-                if (root.TryGetProperty("Generate", out var generateProp) && generateProp.ValueKind == JsonValueKind.True)
-                    options.Generate = true;
-
-                if (root.TryGetProperty("Recursive", out var recursiveProp) && recursiveProp.ValueKind == JsonValueKind.True)
-                    options.Recursive = true;
-
-                if (root.TryGetProperty("OutputFile", out var outputFileProp))
-                    options.OutputFile = outputFileProp.GetString() ?? "文件清单.json";
+                if (root.TryGetProperty("debug", out var debugProp) && debugProp.ValueKind == JsonValueKind.True)
+                    options.Debug = true;
 
                 Console.WriteLine($"✅ 已加载配置文件: {configPath}");
                 return options;
@@ -135,19 +141,6 @@ namespace FileUpdater
                         if (i + 1 < args.Length)
                             configFilePath = args[++i];
                         break;
-                    case "--generate":
-                    case "-g":
-                        tempOptions.Generate = true;
-                        break;
-                    case "--output":
-                    case "-o":
-                        if (i + 1 < args.Length)
-                            tempOptions.OutputFile = args[++i];
-                        break;
-                    case "--recursive":
-                    case "-r":
-                        tempOptions.Recursive = true;
-                        break;
                     case "--server":
                     case "-s":
                         if (i + 1 < args.Length)
@@ -157,6 +150,15 @@ namespace FileUpdater
                     case "-t":
                         if (i + 1 < args.Length)
                             tempOptions.TargetProgram = args[++i];
+                        break;
+                    case "--download-dir":
+                    case "-dd":
+                        if (i + 1 < args.Length)
+                            tempOptions.DownloadDirectory = args[++i];
+                        break;
+                    case "--debug":
+                    case "-D":
+                        tempOptions.Debug = true;
                         break;
                     case "--check-only":
                     case "-c":
@@ -199,21 +201,18 @@ namespace FileUpdater
                 }
             }
 
-            // 第四步：命令行参数覆盖配置文件参数
-            if (tempOptions.Generate)
-                options.Generate = tempOptions.Generate;
-            
-            if (!string.IsNullOrEmpty(tempOptions.OutputFile) && tempOptions.OutputFile != "文件清单.json")
-                options.OutputFile = tempOptions.OutputFile;
-            
-            if (tempOptions.Recursive)
-                options.Recursive = tempOptions.Recursive;
-            
+            // 第四步：命令行参数覆盖配置文件参数            
             if (!string.IsNullOrEmpty(tempOptions.ServerUrl))
                 options.ServerUrl = tempOptions.ServerUrl;
             
             if (!string.IsNullOrEmpty(tempOptions.TargetProgram))
                 options.TargetProgram = tempOptions.TargetProgram;
+            
+            if (!string.IsNullOrEmpty(tempOptions.DownloadDirectory))
+                options.DownloadDirectory = tempOptions.DownloadDirectory;
+            
+            if (tempOptions.Debug)
+                options.Debug = tempOptions.Debug;
             
             if (tempOptions.CheckOnly)
                 options.CheckOnly = tempOptions.CheckOnly;
@@ -242,19 +241,16 @@ namespace FileUpdater
             Console.WriteLine("配置选项:");
             Console.WriteLine("  -cfg, --config <路径>         指定配置文件路径");
             Console.WriteLine();
-            Console.WriteLine("文件清单生成选项:");
-            Console.WriteLine("  -g, --generate                生成当前目录文件清单");
-            Console.WriteLine("  -o, --output <文件名>         指定输出文件名 (默认: 文件清单.json)");
-            Console.WriteLine("  -r, --recursive               包含子目录");
-            Console.WriteLine();
             Console.WriteLine("更新检查选项:");
             Console.WriteLine("  -s, --server <URL>            指定服务器地址");
             Console.WriteLine("  -t, --target <程序名>         指定目标程序");
+            Console.WriteLine("  -dd, --download-dir <目录>    指定下载目录");
             Console.WriteLine("  -c, --check-only              只检查更新，有更新才显示界面");
             Console.WriteLine("  -fg, --force-gui              强制显示图形界面");
             Console.WriteLine("  -au, --auto-update            自动更新模式 (静默更新)");
             Console.WriteLine();
             Console.WriteLine("其他选项:");
+            Console.WriteLine("  -D, --debug                   启用调试模式 (显示详细日志)");
             Console.WriteLine("  -h, --help                    显示帮助信息");
             Console.WriteLine();
             Console.WriteLine("配置文件优先级:");
@@ -264,7 +260,6 @@ namespace FileUpdater
             Console.WriteLine("  4. 内置默认值 (最低优先级)");
             Console.WriteLine();
             Console.WriteLine("示例:");
-            Console.WriteLine("  FileUpdater.exe -g -r                                    生成文件清单");
             Console.WriteLine("  FileUpdater.exe -cfg \"my-config.json\"                  使用指定配置文件");
             Console.WriteLine("  FileUpdater.exe -s \"http://myserver:8080\" -c            检查指定服务器更新");
             Console.WriteLine("  FileUpdater.exe -s \"http://localhost:5000\" -au         自动更新模式");
@@ -272,11 +267,12 @@ namespace FileUpdater
             Console.WriteLine();
             Console.WriteLine("配置文件格式 (JSON):");
             Console.WriteLine("  {");
-            Console.WriteLine("    \"ServerUrl\": \"http://localhost:5000\",");
+            Console.WriteLine("    \"ServerBaseUrl\": \"http://localhost:6000\",");
             Console.WriteLine("    \"TargetProgram\": \"MyApp.exe\",");
+            Console.WriteLine("    \"DownloadDirectory\": \"./downloads\",");
             Console.WriteLine("    \"AutoUpdate\": true,");
             Console.WriteLine("    \"CheckOnly\": false,");
-            Console.WriteLine("    \"ForceGui\": false");
+            Console.WriteLine("    \"Debug\": false");
             Console.WriteLine("  }");
             Console.WriteLine();
             Console.WriteLine("运行模式说明:");

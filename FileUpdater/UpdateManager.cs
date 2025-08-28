@@ -41,7 +41,7 @@ namespace FileUpdater
                 }
 
                 progressCallback?.Report("正在读取本地文件清单...");
-                var localManifest = ManifestManager.LoadManifest(_config.LocalManifestFile);
+                var localManifest = ManifestManager.LoadManifest(_config.ManifestFile);
 
                 progressCallback?.Report("正在对比文件清单...");
                 var updateList = CompareManifests(serverManifest, localManifest);
@@ -67,7 +67,7 @@ namespace FileUpdater
                     LogInfo($"文件更新完成: {successCount}/{updateList.Count} 个文件更新成功");
                     
                     // 更新本地文件清单
-                    ManifestManager.SaveManifest(serverManifest, _config.LocalManifestFile);
+                    ManifestManager.SaveManifest(serverManifest, _config.ManifestFile);
                     progressCallback?.Report("本地文件清单已更新");
                 }
                 else
@@ -103,7 +103,7 @@ namespace FileUpdater
                     return false;
                 }
 
-                var localManifest = ManifestManager.LoadManifest(_config.LocalManifestFile);
+                var localManifest = ManifestManager.LoadManifest(_config.ManifestFile);
                 var updateList = CompareManifests(serverManifest, localManifest);
                 
                 return updateList.Any();
@@ -177,7 +177,19 @@ namespace FileUpdater
         {
             try
             {
-                var localPath = Path.Combine(Directory.GetCurrentDirectory(), updateInfo.FileName);
+                // 使用配置的下载目录或当前目录
+                var downloadDir = !string.IsNullOrEmpty(_config.DownloadDirectory) 
+                    ? _config.DownloadDirectory 
+                    : Directory.GetCurrentDirectory();
+                
+                var localPath = Path.Combine(downloadDir, updateInfo.FileName);
+                
+                // 确保目标目录存在（对于子目录中的文件）
+                var directory = Path.GetDirectoryName(localPath);
+                if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
                 
                 // 如果文件被占用，尝试重命名为备份文件
                 var backupPath = localPath + ".backup";

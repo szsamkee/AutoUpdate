@@ -192,13 +192,43 @@ app.MapGet("/api/manifest.json", async () =>
 });
 
 // API: 下载文件
-app.MapGet("/api/files/{fileName}", async (string fileName) =>
+// API: 下载文件
+app.MapGet("/api/files/{*fileName}", async (string fileName) =>
 {
     try
     {
-        // 防止路径遍历攻击
-        fileName = Path.GetFileName(fileName);
+        if (config.Debug)
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 收到文件下载请求: {fileName}");
+        }
+        
+        // 防止路径遍历攻击，但保留相对路径结构
+        // 移除危险的路径组件，但保留子目录结构
+        fileName = fileName.Replace("..", "").Replace(":", "");
+        
+        // 规范化路径分隔符
+        fileName = fileName.Replace('/', Path.DirectorySeparatorChar);
+        
+        if (config.Debug)
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 处理后的文件名: {fileName}");
+        }
+        
         var filePath = Path.Combine(filesDirectory, fileName);
+        
+        if (config.Debug)
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 完整文件路径: {filePath}");
+        }
+        
+        // 确保文件路径在允许的目录内（防止路径遍历）
+        var fullFilePath = Path.GetFullPath(filePath);
+        var fullFilesDirectory = Path.GetFullPath(filesDirectory);
+        if (!fullFilePath.StartsWith(fullFilesDirectory))
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 非法路径访问: {fileName}");
+            return Results.BadRequest("非法路径访问");
+        }
         
         if (!File.Exists(filePath))
         {
@@ -206,7 +236,10 @@ app.MapGet("/api/files/{fileName}", async (string fileName) =>
             return Results.NotFound($"文件不存在: {fileName}");
         }
 
-        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 下载文件: {fileName}");
+        if (config.Debug)
+        {
+            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] 下载文件: {fileName}");
+        }
         
         var fileBytes = await File.ReadAllBytesAsync(filePath);
         
@@ -302,9 +335,6 @@ app.MapGet("/api/files", (HttpContext context) =>
 // 默认页面重定向到管理界面
 app.MapGet("/", () => Results.Redirect("/admin.html"));
 
-// 初始化：如果files目录为空，复制一些示例文件
-await InitializeFiles(filesDirectory);
-
 // 启动服务器
 app.Run();
 
@@ -324,6 +354,17 @@ async Task GenerateManifest(string directory, string manifestPath)
     foreach (var file in files)
     {
         var relativePath = Path.GetRelativePath(directory, file);
+        
+        // 检查是否应该排除此文件
+        if (ShouldExcludeFile(relativePath, config.ExcludePatterns))
+        {
+            if (config.Debug)
+            {
+                Console.WriteLine($"排除文件: {relativePath}");
+            }
+            continue;
+        }
+        
         var md5 = CalculateMD5(file);
         manifest.files[relativePath] = md5;
     }
@@ -349,52 +390,31 @@ string CalculateMD5(string filePath)
     return BitConverter.ToString(hash).Replace("-", "").ToLower();
 }
 
-// 辅助方法：初始化示例文件
-async Task InitializeFiles(string directory)
+// 辅助方法：检查文件是否应该被排除
+static bool ShouldExcludeFile(string relativePath, string[] excludePatterns)
 {
-    var mainAppPath = Path.Combine(directory, "MainApp.exe");
-    var configPath = Path.Combine(directory, "config.xml");
-    var readmePath = Path.Combine(directory, "readme.txt");
-    
-    // 如果目录为空，创建一些示例文件
-    if (Directory.GetFiles(directory).Length == 0)
+    if (excludePatterns == null || excludePatterns.Length == 0)
+        return false;
+
+    foreach (var pattern in excludePatterns)
     {
-        Console.WriteLine("正在创建示例文件...");
-        
-        // 尝试从上级目录复制MainApp.exe
-        var sourceMainApp = Path.Combine(Directory.GetCurrentDirectory(), "..", "MainApp", "bin", "Release", "net6.0-windows", "MainApp.exe");
-        if (File.Exists(sourceMainApp))
-        {
-            File.Copy(sourceMainApp, mainAppPath);
-            Console.WriteLine("✅ 复制 MainApp.exe");
-        }
-        else
-        {
-            // 创建一个虚拟的exe文件
-            await File.WriteAllTextAsync(mainAppPath, "虚拟的EXE文件内容 - 用于测试");
-            Console.WriteLine("✅ 创建虚拟 MainApp.exe");
-        }
-        
-        // 创建配置文件
-        await File.WriteAllTextAsync(configPath, @"<?xml version=""1.0"" encoding=""utf-8""?>
-<configuration>
-    <appSettings>
-        <add key=""Version"" value=""1.0.0"" />
-        <add key=""ServerUrl"" value=""http://localhost:5000"" />
-    </appSettings>
-</configuration>");
-        Console.WriteLine("✅ 创建 config.xml");
-        
-        // 创建说明文件
-        await File.WriteAllTextAsync(readmePath, @"文件更新服务器示例文件
-
-这是一个用于测试文件更新功能的示例文件。
-
-版本: 1.0.0
-创建时间: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
-        Console.WriteLine("✅ 创建 readme.txt");
-        
-        // 生成初始文件清单
-        await GenerateManifest(directory, manifestPath);
+        // 支持通配符匹配
+        if (IsMatch(relativePath, pattern))
+            return true;
     }
+
+    return false;
+}
+
+// 辅助方法：通配符匹配
+static bool IsMatch(string input, string pattern)
+{
+    // 简单的通配符实现，支持 * 和 ?
+    // 将通配符模式转换为正则表达式
+    var regexPattern = "^" + System.Text.RegularExpressions.Regex.Escape(pattern)
+        .Replace("\\*", ".*")
+        .Replace("\\?", ".") + "$";
+    
+    return System.Text.RegularExpressions.Regex.IsMatch(input, regexPattern, 
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 }
